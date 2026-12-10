@@ -39,3 +39,6 @@ export const ART = {
   town: `<rect width="300" height="160" fill="#f3e7cf"/><circle cx="250" cy="30" r="14" fill="#f6d98a"/><rect x="15" y="60" width="80" height="85" fill="#b4573a"/><rect x="105" y="45" width="90" height="100" fill="#e6c98d"/><rect x="205" y="65" width="80" height="80" fill="#8a4b36"/><g fill="#14213D"><rect x="30" y="80" width="14" height="24"/><rect x="62" y="80" width="14" height="24"/><rect x="122" y="65" width="14" height="28"/><rect x="154" y="65" width="14" height="28"/><rect x="222" y="85" width="14" height="22"/><rect x="254" y="85" width="14" height="22"/></g><rect y="145" width="300" height="15" fill="#6b5a48"/>`,
   hills: `<rect width="300" height="160" fill="#cfe9f0"/><circle cx="60" cy="35" r="16" fill="#f7d774"/><g fill="#9bb55e"><ellipse cx="60" cy="140" rx="70" ry="38"/><ellipse cx="170" cy="140" rx="80" ry="52"/><ellipse cx="260" cy="140" rx="60" ry="34"/></g><rect y="140" width="300" height="20" fill="#5d8040"/>`,
 };
+
+// Default Browse filters (also what "Clear filters" resets to).
+export const NO_FILTERS = { q: "", date: "", budget: "", type: "", sort: "soonest", hideDeparted: true, savedOnly: false };
