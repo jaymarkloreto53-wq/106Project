@@ -2,7 +2,7 @@ import { useApp } from "../AppContext.js";
 import { api } from "../api.js";
 import { useLoad } from "../useLoad.js";
 import { money } from "../data.js";
-import Pic from "./Pic.jsx";
+import TripCard from "./TripCard.jsx";
 import Hero from "./Hero.jsx";
 
 const LIVE = ["pending approval", "approved"];
@@ -21,45 +21,64 @@ function Tile({ label, value, note, onClick }) {
 /* ------------------------------------------------------------------ visitors (not logged in) */
 
 function GuestHome() {
-  const { db, dest, start } = useApp();
-  const photo = db.dests.find((d) => d.img)?.img;
+  const { db, start, go } = useApp();
+  const photo = (db.dests.find((d) => d.name === "Palawan") || db.dests.find((d) => d.img))?.img;
+  const upcoming = db.pkgs.filter((p) => !p.departed).sort((a, b) => a.date.localeCompare(b.date));
 
   return (
     <>
       <Hero
         eyebrow="Philippines travel packages"
         title="Journeys crafted with care"
-        text="Browse curated trips across the Philippines, check availability and book with confidence."
+        text="Browse curated trips across the Philippines, check availability and book in a few clicks."
         image={photo}
         actions={
           <>
-            <button className="btn" onClick={() => start("login")}>
-              Log in
+            <button className="btn" onClick={() => start("register")}>
+              Get started, it's free
             </button>
-            <button className="btn light" onClick={() => start("register")}>
-              Sign up
+            <button className="btn light" onClick={() => start("login")}>
+              Log in
             </button>
           </>
         }
       />
-      <p className="mut">
-        <small>Log in or create a free account to browse packages, explore the map and book.</small>
-      </p>
-      <h2 className="section-title">Popular destinations</h2>
-      <div className="grid">
-        {db.pkgs.slice(0, 3).map((p) => {
-          const d = dest(p.d);
-          return (
-            <div className="card" key={p.id}>
-              <Pic d={d} />
-              <h3>{d.name}</h3>
-              <small>
-                {p.days} days · from {money(p.price)}
-              </small>
-            </div>
-          );
-        })}
+
+      <h2 className="section-title">How it works</h2>
+      <div className="how">
+        <div>
+          <h3>Pick a trip</h3>
+          <p>Search and filter packages by type, budget and date, or explore them on the map.</p>
+        </div>
+        <div>
+          <h3>Book in two steps</h3>
+          <p>Enter who is travelling, review the total and confirm. There's nothing to pay online.</p>
+        </div>
+        <div>
+          <h3>Get approved</h3>
+          <p>Our team approves your booking and you get a notification. Change or cancel any time.</p>
+        </div>
       </div>
+
+      <div className="section-head">
+        <h2 className="section-title">Upcoming departures</h2>
+        <button className="btn alt" onClick={() => start("login")}>
+          Log in to see all →
+        </button>
+      </div>
+      <div className="grid">
+        {upcoming.slice(0, 3).map((p) => (
+          <TripCard key={p.id} p={p} />
+        ))}
+      </div>
+      {upcoming.length === 0 && (
+        <div className="empty">
+          <p>No upcoming trips yet. Check back soon.</p>
+          <button className="btn" onClick={() => go("map")}>
+            Explore the map
+          </button>
+        </div>
+      )}
     </>
   );
 }
@@ -67,7 +86,7 @@ function GuestHome() {
 /* ------------------------------------------------------------------ customers */
 
 function CustomerHome() {
-  const { db, dest, user, go, pick } = useApp();
+  const { db, user, go, saved, filters, setFilters } = useApp();
   const { data } = useLoad(() => api.get("bookings"));
 
   const bookings = data?.bookings ?? [];
@@ -116,11 +135,11 @@ function CustomerHome() {
 
       {updates.length > 0 && (
         <section aria-label="Updates">
-          <div className="card okmsg">
-            {updates.map((n, i) => (
-              <div key={i}>{n}</div>
-            ))}
-          </div>
+          {updates.map((n, i) => (
+            <div className="notice" key={i}>
+              🔔 {n}
+            </div>
+          ))}
         </section>
       )}
 
@@ -128,6 +147,15 @@ function CustomerHome() {
       <div className="tiles">
         <Tile label="Packages" value={db.pkgs.length} note="trips available to book" onClick={() => go("browse")} />
         <Tile label="Map" value={pinned} note="destinations to explore" onClick={() => go("map")} />
+        <Tile
+          label="Saved trips"
+          value={saved.size}
+          note="hearted for later"
+          onClick={() => {
+            setFilters({ ...filters, savedOnly: true });
+            go("browse");
+          }}
+        />
         <Tile
           label="My bookings"
           value={data ? active.length : "–"}
@@ -165,28 +193,16 @@ function CustomerHome() {
 
       {fillingFast.length > 0 && (
         <>
-          <h2 className="section-title">Filling up fast</h2>
+          <div className="section-head">
+            <h2 className="section-title">Filling up fast</h2>
+            <button className="btn alt" onClick={() => go("browse")}>
+              See all packages →
+            </button>
+          </div>
           <div className="grid">
-            {fillingFast.map((p) => {
-              const d = dest(p.d);
-              return (
-                <div className="card" key={p.id}>
-                  <Pic d={d} />
-                  <h3>{d.name}</h3>
-                  <span className="tag">
-                    Only {p.slots} slot{p.slots === 1 ? "" : "s"} left
-                  </span>
-                  <p>
-                    {p.days} days · departs {p.date}
-                    <br />
-                    <span className="price">from {money(p.price)}</span> <small>per traveler</small>
-                  </p>
-                  <button className="btn" onClick={() => pick(p.id)}>
-                    Book a trip
-                  </button>
-                </div>
-              );
-            })}
+            {fillingFast.map((p) => (
+              <TripCard key={p.id} p={p} />
+            ))}
           </div>
         </>
       )}
@@ -200,6 +216,7 @@ function AdminHome() {
   const { db, user, go, setTab } = useApp();
   const { data } = useLoad(() => api.get("bookings"));
   const pending = (data?.bookings ?? []).filter((b) => b.status === "pending approval");
+  const report = useLoad(() => api.get("admin/report")).data;
   const photo = db.dests.find((d) => d.img)?.img;
 
   const open = (tab) => {
@@ -242,7 +259,12 @@ function AdminHome() {
         />
         <Tile label="Destinations" value={db.dests.length} note="trips and photos" onClick={() => open("Destinations")} />
         <Tile label="Packages" value={db.pkgs.length} note="prices and slots" onClick={() => open("Packages")} />
-        <Tile label="Reports" value="₱" note="sales and activity" onClick={() => open("Reports")} />
+        <Tile
+          label="Reports"
+          value={report ? money(report.sales) : "–"}
+          note={report ? `sales · ${report.bookingCount} booking${report.bookingCount === 1 ? "" : "s"}` : "sales and activity"}
+          onClick={() => open("Reports")}
+        />
       </div>
 
       {pending.length > 0 && (

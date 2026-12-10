@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppContext } from "./AppContext.js";
 import { api, ApiError } from "./api.js";
-import { normalizeCatalog } from "./data.js";
+import { normalizeCatalog, NO_FILTERS } from "./data.js";
 import Nav from "./components/Nav.jsx";
 import Home from "./components/Home.jsx";
 import Auth from "./components/Auth.jsx";
 import Browse from "./components/Browse.jsx";
 import Book from "./components/Book.jsx";
-import Pay from "./components/Pay.jsx";
 import Done from "./components/Done.jsx";
 import MyBookings from "./components/MyBookings.jsx";
 import Admin from "./components/Admin.jsx";
 import LoggedOut from "./components/LoggedOut.jsx";
+import Footer from "./components/Footer.jsx";
 import MapView from "./components/MapView.jsx";
 
 const VIEWS = {
@@ -19,7 +19,6 @@ const VIEWS = {
   auth: Auth,
   browse: Browse,
   book: Book,
-  pay: Pay,
   done: Done,
   mine: MyBookings,
   admin: Admin,
@@ -28,11 +27,20 @@ const VIEWS = {
 };
 
 // Who may open which screen. Everything else is public. (The server enforces this again.)
-const ROLE_ONLY = { browse: "customer", book: "customer", pay: "customer", done: "customer", mine: "customer", admin: "admin" };
+const ROLE_ONLY = { browse: "customer", book: "customer", done: "customer", mine: "customer", admin: "admin" };
 // Screens any logged-in user (customer or admin) may open; guests are sent to the login screen.
 const LOGIN_ONLY = new Set(["map"]);
 // Screens that show live slot counts: refresh the catalogue whenever they open.
 const FRESH_DATA = new Set(["home", "browse", "book", "map"]);
+
+const SAVED_KEY = "wanderlux-saved";
+const loadSaved = () => {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(SAVED_KEY) || "[]"));
+  } catch {
+    return new Set();
+  }
+};
 
 const toUser = (u) => (u ? { id: u.id, u: u.username, email: u.email, role: u.role } : null);
 
@@ -43,7 +51,7 @@ export default function App() {
 
   const [view, setView] = useState("home");
   const [mode, setMode] = useState("login");
-  const [filters, setFilters] = useState({ date: "", budget: "", type: "" });
+  const [filters, setFilters] = useState(NO_FILTERS);
   const [pkgId, setPkgId] = useState(null);
   const [draft, setDraft] = useState(null);
   const [tab, setTab] = useState("Destinations");
@@ -53,6 +61,22 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
   const toastTimer = useRef(null);
+  const [saved, setSaved] = useState(loadSaved); // trips the customer hearted (kept in this browser)
+  const [pendingCount, setPendingCount] = useState(0); // admin: bookings waiting for approval
+
+  const toggleSave = (id) => {
+    setSaved((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      try {
+        localStorage.setItem(SAVED_KEY, JSON.stringify([...next]));
+      } catch {
+        // Private window: saving just lasts until the page closes.
+      }
+      return next;
+    });
+  };
 
   const dest = (id) => catalog.dests.find((d) => d.id == id);
   const pk = (id) => catalog.pkgs.find((p) => p.id == id);
@@ -141,6 +165,16 @@ export default function App() {
     startup();
   }, [startup]);
 
+  // Admin: keep the "waiting for approval" badge in the nav up to date.
+  const adminId = user?.role === "admin" ? user.id : null;
+  useEffect(() => {
+    if (!adminId) return;
+    api
+      .get("bookings")
+      .then((r) => setPendingCount(r.bookings.filter((b) => b.status === "pending approval").length))
+      .catch(() => {});
+  }, [adminId, view]);
+
   const retryStartup = () => {
     setBoot({ ready: false, error: "" });
     startup();
@@ -208,7 +242,12 @@ export default function App() {
   };
 
   /* ---- booking flow ---- */
-    const pick = (id) => {
+  const pick = (id) => {
+    if (!user) {
+      toast("Log in or sign up to book a trip.");
+      return start("login");
+    }
+    if (user.role !== "customer") return toast("Admin accounts can't place bookings.");
     if (pk(id)?.departed) return toast("This departure has already passed, so it can't be booked.");
     setPkgId(id);
     setDraft({ n: 1, name: user.u, phone: "", ok: false });
@@ -234,10 +273,8 @@ export default function App() {
     go("book");
   };
 
-  // Payment is simulated: only the last 4 digits of a card are ever sent to the server.
-  const pay = async (method, card) => {
-    const digits = card.replace(/\D/g, "");
-    if (method === "Card" && digits.length < 12) return go("pay", "Enter a valid card number.");
+  // No payment step: confirming saves the booking, which then waits for an admin to approve it.
+  const confirmBooking = async () => {
     setBusy(true);
     setErr("");
     try {
@@ -246,15 +283,13 @@ export default function App() {
         travelers: draft.n,
         leadName: draft.name,
         phone: draft.phone,
-        paymentMethod: method,
-        ...(method === "Card" ? { cardLast4: digits.slice(-4) } : {}),
       });
       setLast(b);
       refreshCatalog();
       go("done");
     } catch (e) {
       if (e.status === 409) {
-        // Slots ran out while paying: send them back to change the booking.
+        // Slots ran out while reviewing: send them back to change the booking.
         refreshCatalog();
         setDraft({ ...draft, ok: false });
         go("book", e.message);
@@ -268,11 +303,6 @@ export default function App() {
     } finally {
       setBusy(false);
     }
-  };
-
-  const cancelPay = () => {
-    go("browse");
-    toast("Payment cancelled. No booking was saved.");
   };
 
   /* ---- guards: wrong role or logged out -> login screen ---- */
@@ -292,7 +322,8 @@ export default function App() {
     filters, setFilters, pkgId, draft, setDraft, tab, setTab, reg, last,
     go, start, logout, toast, refreshCatalog,
     login, register, confirmEmail,
-    pick, checkSlots, pay, cancelPay,
+    pick, checkSlots, confirmBooking,
+    saved, toggleSave, pendingCount,
   };
 
   if (!boot.ready) {
@@ -305,7 +336,10 @@ export default function App() {
             <button className="btn" onClick={retryStartup}>Try again</button>
           </div>
         ) : (
-          <p role="status">Loading…</p>
+          <div className="loading" role="status">
+            <div className="spinner" />
+            <p>Loading Wanderlux…</p>
+          </div>
         )}
       </main>
     );
@@ -317,6 +351,7 @@ export default function App() {
       <main id="app">
         <View />
       </main>
+      <Footer />
       <div id="toast" role="status" hidden={!toastMsg}>
         {toastMsg}
       </div>
