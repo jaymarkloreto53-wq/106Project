@@ -234,22 +234,42 @@ route('DELETE', '/admin/reviews/{id}', 'admin', function (array $p) {
 });
 
 route('GET', '/admin/report', 'admin', function () {
-    $totals = q(
-        'SELECT COALESCE(SUM(total), 0) AS sales, COUNT(*) AS bookings
-         FROM bookings WHERE status NOT IN (\'cancelled\', \'rejected\')'
-    )->fetch();
+    // One row per booking status: how many bookings, how many travelers, how much money.
+    $rows = q(
+        'SELECT status, COUNT(*) AS n, COALESCE(SUM(travelers), 0) AS travelers, COALESCE(SUM(total), 0) AS money
+         FROM bookings GROUP BY status'
+    )->fetchAll();
+    $byStatus = ['pending approval' => 0, 'approved' => 0, 'rejected' => 0, 'cancelled' => 0];
+    $money = $byStatus;
+    $travelers = 0;
+    foreach ($rows as $r) {
+        $byStatus[$r['status']] = (int) $r['n'];
+        $money[$r['status']] = (float) $r['money'];
+        if (in_array($r['status'], ['pending approval', 'approved'], true)) {
+            $travelers += (int) $r['travelers'];
+        }
+    }
+
     $by = q(
-        'SELECT d.name, SUM(b.total) AS total
+        'SELECT d.name, SUM(b.total) AS total, COUNT(*) AS n
          FROM bookings b JOIN packages p ON p.id = b.package_id JOIN destinations d ON d.id = p.destination_id
          WHERE b.status NOT IN (\'cancelled\', \'rejected\')
          GROUP BY d.id, d.name ORDER BY total DESC'
     )->fetchAll();
-    $log = q('SELECT message, created_at FROM activity_log ORDER BY id DESC LIMIT 8')->fetchAll();
+    $log = q('SELECT message, created_at FROM activity_log ORDER BY id DESC LIMIT 15')->fetchAll();
 
     return [
-        'sales'         => (float) $totals['sales'],
-        'bookingCount'  => (int) $totals['bookings'],
-        'byDestination' => array_map(fn ($r) => ['name' => $r['name'], 'total' => (float) $r['total']], $by),
+        // Kept from the original report: sales = approved + pending bookings.
+        'sales'         => $money['approved'] + $money['pending approval'],
+        'bookingCount'  => $byStatus['approved'] + $byStatus['pending approval'],
+        'approvedSales' => $money['approved'],
+        'pendingSales'  => $money['pending approval'],
+        'travelers'     => $travelers,
+        'statusCounts'  => $byStatus,
+        'byDestination' => array_map(
+            fn ($r) => ['name' => $r['name'], 'total' => (float) $r['total'], 'count' => (int) $r['n']],
+            $by
+        ),
         'log'           => array_map(fn ($r) => ['message' => $r['message'], 'at' => $r['created_at']], $log),
     ];
 });

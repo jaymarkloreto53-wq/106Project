@@ -71,6 +71,17 @@ To use a different WAMP address or folder, copy `.env.example` to `.env.local`.
 - There is **no payment step** (school project). Booking is two steps: traveler details, then review and confirm.
   Add a real payment provider before taking real money.
 
+## Putting it online
+
+See `deploy/HOSTING.md` (free PHP + MySQL host steps). In short: `npm run build:online` in `frontend`, upload `dist` plus `backend`
+(as `api`) to the host, import `deploy/wanderlux_hosted.sql`, edit the host's `api/config.php`.
+
+## Working in VS Code
+
+Open the `106Project` folder (File → Open Folder). Accept the suggested extensions (PHP Intelephense, Oxc).
+Frontend code is in `frontend/src` (pages in `components/`, all styling in `styles.css`); the API is in `backend/src`.
+`npm run dev` for live editing, `npm run build` for WAMP (`/wanderlux/`), `npm run build:online` for a host at the domain root.
+
 ## How it works (short)
 
 - Passwords are hashed (bcrypt). Three wrong passwords lock an account for 15 minutes.

@@ -1,25 +1,68 @@
 import { useState } from "react";
 import { useApp } from "../AppContext.js";
 
+// Left photo panel + right form. On phones only the form shows.
+function Shell({ children }) {
+  const { db } = useApp();
+  const photo = (db.dests.find((d) => d.name === "Palawan") || db.dests.find((d) => d.img))?.img;
+  return (
+    <div className="auth-split">
+      <aside className="auth-side" style={photo ? { backgroundImage: `url(${photo})` } : undefined}>
+        <div className="auth-side-text">
+          <p className="banner-eyebrow">Wanderlux</p>
+          <h2>Your next trip starts here</h2>
+          <ul>
+            <li>Browse curated trips across the Philippines</li>
+            <li>Book in two quick steps, with nothing to pay online</li>
+            <li>Change or cancel from My bookings</li>
+          </ul>
+        </div>
+      </aside>
+      <div className="auth-main">{children}</div>
+    </div>
+  );
+}
+
+// Password input with a Show / Hide button.
+function PasswordField({ id, label, value, onChange, autoComplete, hint }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <div className="pw">
+        <input
+          id={id}
+          type={show ? "text" : "password"}
+          autoComplete={autoComplete}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        <button type="button" className="pw-toggle" onClick={() => setShow(!show)} aria-pressed={show}>
+          {show ? "Hide" : "Show"}
+        </button>
+      </div>
+      {hint && <p className="hint">{hint}</p>}
+    </div>
+  );
+}
+
 function Verify() {
   const { reg, confirmEmail, busy, start } = useApp();
   return (
-    <div className="box">
+    <div className="auth-form">
       <h2>Verify your email</h2>
-      <p>
+      <p className="mut sub">
         We sent a confirmation link to <b>{reg.email}</b>. Open it to activate your account.
       </p>
       {reg.token ? (
         <>
-          <button className="btn" onClick={confirmEmail} disabled={busy}>
-            Open confirmation link
+          <button className="btn block" onClick={confirmEmail} disabled={busy}>
+            {busy ? "Please wait…" : "Open confirmation link"}
           </button>
-          <p className="mut">
-            <small>Demo mode: email sending is off, so this button stands in for the link.</small>
-          </p>
+          <p className="hint">Demo mode: email sending is off, so this button stands in for the link.</p>
         </>
       ) : (
-        <button className="btn alt" onClick={() => start("login")}>
+        <button className="btn block" onClick={() => start("login")}>
           Back to log in
         </button>
       )}
@@ -39,24 +82,37 @@ function Register() {
   };
 
   return (
-    <form className="box" onSubmit={submit} noValidate>
+    <form className="auth-form" onSubmit={submit} noValidate>
       <h2>Create your account</h2>
       <p className="mut sub">Free, and takes under a minute.</p>
-      <label htmlFor="ru">Username</label>
-      <input id="ru" autoComplete="username" value={u} onChange={(ev) => setU(ev.target.value)} />
-      <label htmlFor="re">Email</label>
-      <input id="re" type="email" autoComplete="email" value={e} onChange={(ev) => setE(ev.target.value)} />
-      <label htmlFor="rp">Password (8+ characters)</label>
-      <input id="rp" type="password" autoComplete="new-password" value={p} onChange={(ev) => setP(ev.target.value)} />
-      <p className="err" role="alert">{err}</p>
-      <div className="row">
-        <button className="btn" type="submit" disabled={busy}>
-          {busy ? "Please wait…" : "Create account"}
-        </button>
-        <button className="btn alt" type="button" onClick={() => start("login")}>
-          I already have an account
-        </button>
+
+      <div className="field">
+        <label htmlFor="ru">Username</label>
+        <input id="ru" autoComplete="username" value={u} onChange={(ev) => setU(ev.target.value)} />
       </div>
+      <div className="field">
+        <label htmlFor="re">Email</label>
+        <input id="re" type="email" autoComplete="email" value={e} onChange={(ev) => setE(ev.target.value)} />
+      </div>
+      <PasswordField
+        id="rp"
+        label="Password"
+        autoComplete="new-password"
+        value={p}
+        onChange={setP}
+        hint="At least 8 characters."
+      />
+
+      <p className="err" role="alert">{err}</p>
+      <button className="btn block" type="submit" disabled={busy}>
+        {busy ? "Please wait…" : "Create account"}
+      </button>
+      <p className="auth-switch">
+        Already have an account?{" "}
+        <button type="button" className="linkbtn" onClick={() => start("login")}>
+          Log in
+        </button>
+      </p>
     </form>
   );
 }
@@ -72,60 +128,31 @@ function Login() {
   };
 
   return (
-    <form className="box" onSubmit={submit}>
+    <form className="auth-form" onSubmit={submit}>
       <h2>Welcome back</h2>
       <p className="mut sub">Log in to book trips and manage your bookings.</p>
-      <label htmlFor="lu">Username</label>
-      <input id="lu" autoComplete="username" value={u} onChange={(ev) => setU(ev.target.value)} />
-      <label htmlFor="lp">Password</label>
-      <input
-        id="lp"
-        type="password"
-        autoComplete="current-password"
-        value={p}
-        onChange={(ev) => setP(ev.target.value)}
-      />
+
+      <div className="field">
+        <label htmlFor="lu">Username</label>
+        <input id="lu" autoComplete="username" value={u} onChange={(ev) => setU(ev.target.value)} />
+      </div>
+      <PasswordField id="lp" label="Password" autoComplete="current-password" value={p} onChange={setP} />
+
       <p className="err" role="alert">{err}</p>
-      <div className="row">
-        <button className="btn" type="submit" disabled={busy}>
-          {busy ? "Logging in…" : "Log in"}
+      <button className="btn block" type="submit" disabled={busy}>
+        {busy ? "Logging in…" : "Log in"}
+      </button>
+      <p className="auth-switch">
+        New to Wanderlux?{" "}
+        <button type="button" className="linkbtn" onClick={() => start("register")}>
+          Create an account
         </button>
-        <button className="btn alt" type="button" onClick={() => start("register")}>
-          Create account
-        </button>
-      </div>
-      <div className="demo-logins">
-        <small>Demo accounts — tap to fill in:</small>
-        <button
-          className="btn sm outline"
-          type="button"
-          onClick={() => {
-            setU("guest");
-            setP("guest123");
-          }}
-        >
-          Customer
-        </button>
-        <button
-          className="btn sm outline"
-          type="button"
-          onClick={() => {
-            setU("admin");
-            setP("admin123");
-          }}
-        >
-          Admin
-        </button>
-      </div>
+      </p>
     </form>
   );
 }
 
 export default function Auth() {
   const { mode, reg } = useApp();
-  return (
-    <div className="auth-wrap">
-      {mode === "verify" && reg ? <Verify /> : mode === "register" ? <Register /> : <Login />}
-    </div>
-  );
+  return <Shell>{mode === "verify" && reg ? <Verify /> : mode === "register" ? <Register /> : <Login />}</Shell>;
 }
