@@ -1,6 +1,6 @@
-const STEPS = ["Traveler details", "Review", "Payment", "Confirmed"];
+const STEPS = ["Traveler details", "Review & confirm", "Done"];
 
-// Progress bar for the booking flow. `current` is 1-4.
+// Progress bar for the booking flow. `current` is 1-3.
 export default function Stepper({ current }) {
   return (
     <ol className="stepper" aria-label="Booking progress">

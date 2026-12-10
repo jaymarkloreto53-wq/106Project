@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 
-const PAYMENT_METHODS = ['Card', 'GCash', 'PayPal', 'Bank transfer'];
 const LIVE_STATUSES   = ['pending approval', 'approved'];
 
 const BOOKING_SQL = 'SELECT b.ref, b.package_id, d.name AS destination, p.departure_date, p.days,
@@ -86,7 +85,7 @@ route('GET', '/bookings', 'user', function () {
     return ['bookings' => array_map('booking_out', $rows), 'notifications' => $notes];
 });
 
-/* ---- create (payment is simulated: no card data is stored or sent to a gateway) ---- */
+/* ---- create (no payment step: the booking is saved and waits for admin approval) ---- */
 route('POST', '/bookings', 'user', function () {
     $u = current_user();
     if ($u['role'] !== 'customer') {
@@ -100,21 +99,7 @@ route('POST', '/bookings', 'user', function () {
     if ($phone !== '' && !preg_match('/^[0-9+()\-\s.]{3,40}$/', $phone)) {
         fail(422, 'Enter a valid phone number.');
     }
-    $method = $b['paymentMethod'] ?? '';
-    if (!in_array($method, PAYMENT_METHODS, true)) {
-        fail(422, 'Choose a payment method.');
-    }
-    if ($method === 'Card') {
-        $last4 = (string) ($b['cardLast4'] ?? '');
-        if (!preg_match('/^\d{4}$/', $last4)) {
-            fail(422, 'Enter a valid card number.');
-        }
-        if ($last4 === '0000') { // demo rule from the original app: cards ending in 0000 are declined
-            fail(402, 'Payment declined. Retry with another method or cancel.');
-        }
-    }
-
-    $ref = tx(function () use ($u, $packageId, $travelers, $lead, $phone, $method) {
+    $ref = tx(function () use ($u, $packageId, $travelers, $lead, $phone) {
         $p = q(
             'SELECT id, price, slots, (departure_date < CURDATE()) AS departed
              FROM packages WHERE id = ? FOR UPDATE',
@@ -139,7 +124,7 @@ route('POST', '/bookings', 'user', function () {
                 q(
                     'INSERT INTO bookings (ref, user_id, package_id, travelers, lead_name, phone, total, payment_method)
                      VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-                    [$ref, $u['id'], $packageId, $travelers, $lead, $phone, $total, $method]
+                    [$ref, $u['id'], $packageId, $travelers, $lead, $phone, $total, 'Not required']
                 );
                 break;
             } catch (PDOException $e) {

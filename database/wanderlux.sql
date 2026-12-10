@@ -60,7 +60,7 @@ CREATE TABLE bookings (
   lead_name      VARCHAR(120) NOT NULL,
   phone          VARCHAR(40)  NOT NULL DEFAULT '',
   total          DECIMAL(10,2) NOT NULL,
-  payment_method ENUM('Card','GCash','PayPal','Bank transfer') NOT NULL,
+  payment_method VARCHAR(30) NOT NULL DEFAULT 'Not required',  -- no payments in this school project
   status         ENUM('pending approval','approved','rejected','cancelled') NOT NULL DEFAULT 'pending approval',
   created_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

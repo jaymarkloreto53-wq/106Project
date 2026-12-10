@@ -41,6 +41,7 @@ function Register() {
   return (
     <form className="box" onSubmit={submit} noValidate>
       <h2>Create your account</h2>
+      <p className="mut sub">Free, and takes under a minute.</p>
       <label htmlFor="ru">Username</label>
       <input id="ru" autoComplete="username" value={u} onChange={(ev) => setU(ev.target.value)} />
       <label htmlFor="re">Email</label>
@@ -48,12 +49,14 @@ function Register() {
       <label htmlFor="rp">Password (8+ characters)</label>
       <input id="rp" type="password" autoComplete="new-password" value={p} onChange={(ev) => setP(ev.target.value)} />
       <p className="err" role="alert">{err}</p>
-      <button className="btn" type="submit" disabled={busy}>
-        Send confirmation link
-      </button>{" "}
-      <button className="btn alt" type="button" onClick={() => start("login")}>
-        I have an account
-      </button>
+      <div className="row">
+        <button className="btn" type="submit" disabled={busy}>
+          {busy ? "Please wait…" : "Create account"}
+        </button>
+        <button className="btn alt" type="button" onClick={() => start("login")}>
+          I already have an account
+        </button>
+      </div>
     </form>
   );
 }
@@ -70,7 +73,8 @@ function Login() {
 
   return (
     <form className="box" onSubmit={submit}>
-      <h2>Log in</h2>
+      <h2>Welcome back</h2>
+      <p className="mut sub">Log in to book trips and manage your bookings.</p>
       <label htmlFor="lu">Username</label>
       <input id="lu" autoComplete="username" value={u} onChange={(ev) => setU(ev.target.value)} />
       <label htmlFor="lp">Password</label>
@@ -82,22 +86,46 @@ function Login() {
         onChange={(ev) => setP(ev.target.value)}
       />
       <p className="err" role="alert">{err}</p>
-      <button className="btn" type="submit" disabled={busy}>
-        Log in
-      </button>{" "}
-      <button className="btn alt" type="button" onClick={() => start("register")}>
-        Create account
-      </button>
-      <p className="mut">
-        <small>Demo: guest / guest123 (customer), admin / admin123 (admin)</small>
-      </p>
+      <div className="row">
+        <button className="btn" type="submit" disabled={busy}>
+          {busy ? "Logging in…" : "Log in"}
+        </button>
+        <button className="btn alt" type="button" onClick={() => start("register")}>
+          Create account
+        </button>
+      </div>
+      <div className="demo-logins">
+        <small>Demo accounts — tap to fill in:</small>
+        <button
+          className="btn sm outline"
+          type="button"
+          onClick={() => {
+            setU("guest");
+            setP("guest123");
+          }}
+        >
+          Customer
+        </button>
+        <button
+          className="btn sm outline"
+          type="button"
+          onClick={() => {
+            setU("admin");
+            setP("admin123");
+          }}
+        >
+          Admin
+        </button>
+      </div>
     </form>
   );
 }
 
 export default function Auth() {
   const { mode, reg } = useApp();
-  if (mode === "verify" && reg) return <Verify />;
-  if (mode === "register") return <Register />;
-  return <Login />;
+  return (
+    <div className="auth-wrap">
+      {mode === "verify" && reg ? <Verify /> : mode === "register" ? <Register /> : <Login />}
+    </div>
+  );
 }
